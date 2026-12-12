@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Cloud Relay 16</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#071526;color:#f4fbff;font:16px system-ui,sans-serif} main{max-width:830px;margin:auto;padding:clamp(14px,4vw,32px)} header,.stats,.picks,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between} small,.muted{color:#a4bbd0} h1,h2,p{margin:0} h1{font-size:clamp(34px,7vw,66px);line-height:1;letter-spacing:-.07em} .pane{margin-top:18px;background:linear-gradient(135deg,#132f48,#0b2036);border:1px solid #31536a;border-radius:24px;padding:clamp(16px,4vw,28px)} .tag{letter-spacing:.13em;color:#72eabb;font-weight:800} .stats{margin-top:18px}.stats div{flex:1;padding:10px;border-radius:12px;background:#10273e}.stats strong{display:block;font-size:25px} .arena{min-height:160px;display:grid;align-content:center;text-align:center;gap:8px} #cue{font-size:clamp(32px,8vw,64px);font-weight:800;line-height:1.1} .meter{height:5px;background:#2a4057;border-radius:10px;margin:8px 0;overflow:hidden} #progress{height:100%;width:100%;background:#62e9b1} button{min-height:44px;background:#172f48;border:1px solid #627a92;color:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-weight:750;cursor:pointer} button:focus-visible{outline:3px solid #fff;outline-offset:3px} button:disabled{opacity:.5;cursor:default} #start{background:#77edbb;color:#05251e;border-color:#77edbb} .picks{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0} .picks button{min-height:65px;display:grid;place-items:center;gap:2px;padding:6px} .s0{color:#82f6b0}.s1{color:#ffcb88}.s2{color:#8ed5ff}.sym{font-size:26px;line-height:1} ol{margin:8px 0 0;padding-left:23px} footer{margin-top:16px} [hidden]{display:none!important} svg{width:110px;min-width:60px;max-width:24vw;height:auto} .cue-note{min-height:1.4em} @media(max-width:360px){.picks{gap:6px}.picks button{font-size:.81rem}.stats{gap:6px}} 
+</style>
+<main>
+<header><span class="tag">CLOUD RELAY / 016</span><button type="button" id="language" aria-label="Tiếng Việt">VI</button></header>
+<section class="pane"><div class="bar"><div><h1>Cloud Relay 16</h1><p class="muted" id="sub"></p></div>
+<svg viewBox="0 0 140 90" role="img" aria-label="Sâu 16, a green caterpillar"><path d="M6 72H134" stroke="#709cb5" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 7"/><circle cx="29" cy="59" r="15" fill="#65b78b"/><circle cx="52" cy="55" r="18" fill="#73cd97"/><circle cx="78" cy="48" r="22" fill="#83e6a8"/><circle cx="105" cy="35" r="26" fill="#a6f3b6"/><path d="M96 14 91 4m21 10 6-10" stroke="#a6f3b6" stroke-width="3" stroke-linecap="round"/><circle cx="99" cy="31" r="3" fill="#123846"/><circle cx="117" cy="31" r="3" fill="#123846"/><path d="M102 41q6 6 12 0" fill="none" stroke="#123846" stroke-width="2"/></svg></div>
+<div class="stats"><div><small id="timeLabel"></small><strong id="time">60</strong></div><div><small id="scoreLabel"></small><strong id="score">0</strong></div><div><small id="comboLabel"></small><strong id="combo">0</strong></div></div>
+<div class="meter" aria-hidden="true"><div id="progress"></div></div>
+<div class="arena"><p class="tag" id="kicker"></p><p id="cue" role="status" aria-atomic="true"></p><p id="note" class="muted cue-note"></p></div>
+<div class="picks" id="picks" aria-label="Beacons">
+<button type="button" data-pick="0"><span class="sym s0" aria-hidden="true">●</span><span id="a0"></span></button><button type="button" data-pick="1"><span class="sym s1" aria-hidden="true">▲</span><span id="a1"></span></button><button type="button" data-pick="2"><span class="sym s2" aria-hidden="true">■</span><span id="a2"></span></button>
+</div>
+<div class="bar"><button type="button" id="start"></button><button type="button" id="next" hidden></button></div></section>
+<section class="pane"><h2 id="boardTitle"></h2><p class="muted" id="boardRule"></p><ol id="board"></ol></section>
+<footer><small id="foot"></small></footer></main>
+<script>
+"use strict";
+const CloudRelay = (() => {
+ const duration=60000;
+ function fresh(){return {mode:"idle", score:0, combo:0, bestCombo:0, hits:0, misses:0, target:0, since:0, end:0, next:0};}
+ function targetExcept(old,random){const n=Math.floor(random()*(old<0?3:2));return old<0?n:n>=old?n+1:n;}
+ function start(now,random){return {...fresh(),mode:"play",target:targetExcept(-1,random),since:now,end:now+duration};}
+ function step(s,now,input,random){
+  if(s.mode==="result")return now>=s.next?fresh():s;
+  if(s.mode!=="play")return s;
+  if(now>=s.end)return {...s,mode:"result", next:now+12000};
+  if(input===null||!Number.isInteger(input)||input<0||input>2||now<s.since||now<s.unlock)return s;
+  const hit=input===s.target, combo=hit?s.combo+1:0;
+  return {...s,target:targetExcept(s.target,random),since:now,unlock:now+160, combo,
+    bestCombo:Math.max(s.bestCombo,combo),hits:s.hits+(hit?1:0),misses:s.misses+(hit?0:1),
+    score:hit?s.score+100+Math.min(50,combo*5)+Math.max(0,Math.floor((1000-(now-s.since))/20)):Math.max(0,s.score-25)};
+ }
+ function updateBoard(board,s){return [s.score,...board].filter(x=>Number.isSafeInteger(x)&&x>0).sort((a,b)=>b-a).slice(0,5);}
+ return {duration,fresh,start,step,updateBoard};
+})();
+const T={
+ en:{sub:"A 60-second reaction relay with Sâu 16.",time:"SECONDS",score:"SCORE",combo:"STREAK",start:"Start relay",next:"Next player",again:"Play again",idle:"Match the beacon",hint:"Tap the matching shape or press 1, 2 or 3.",go:"NEXT BEACON",ready:"READY FOR LAUNCH",end:"RELAY COMPLETE",result:"Final score",hit:"Matched",miss:"Wrong match · −25",top:"Booth top 5",local:"Saved on this device only. No names or sign-in.",empty:"No scores yet.",foot:"Original booth-game prototype. No connection needed after opening the file.",shapes:["Circle","Triangle","Square"], hits:"correct",best:"best streak",reset:"Next player in"},
+ vi:{sub:"Thử phản xạ 60 giây cùng Sâu 16.",time:"GIÂY CÒN",score:"ĐIỂM",combo:"CHUỖI ĐÚNG",start:"Bắt đầu",next:"Người chơi mới",again:"Chơi lại",idle:"Chọn đúng biểu tượng",hint:"Chạm hình tương ứng hoặc nhấn phím 1, 2, 3.",go:"TÍN HIỆU TIẾP THEO",ready:"SẴN SÀNG",end:"KẾT THÚC LƯỢT CHƠI",result:"Tổng điểm",hit:"Chính xác",miss:"Chọn sai · −25",top:"5 điểm cao nhất",local:"Chỉ lưu trên thiết bị này. Không cần tên hay tài khoản.",empty:"Chưa có điểm.",foot:"Bản thử game sự kiện. Không cần mạng sau khi mở tệp.",shapes:["Tròn","Tam giác","Vuông"], hits:"lượt đúng",best:"chuỗi tốt nhất",reset:"Lượt mới sau"}
+};
+const $=id=>document.getElementById(id), shapes=["●","▲","■"];
+let lang="en", s=CloudRelay.fresh(), board=[], note="", storageKey="cloud-relay-16-preview";
+try{const a=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(a))board=CloudRelay.updateBoard(a,{score:0});}catch{}
+const set=(id,value)=>{const e=$(id),text=String(value);if(e.textContent!==text)e.textContent=text;};
+function draw(now){
+ const t=T[lang], playing=s.mode==="play", result=s.mode==="result";
+ document.documentElement.lang=lang;
+ $("language").textContent=lang==="en"?"VI":"EN";
+ $("language").setAttribute("aria-label",lang==="en"?"Tiếng Việt":"English");
+ for(const [id,key] of Object.entries({sub:"sub",timeLabel:"time",scoreLabel:"score",comboLabel:"combo",boardTitle:"top",boardRule:"local",foot:"foot",next:"next"}))set(id,t[key]);
+ for(let i=0;i<3;i++)set("a"+i,(i+1)+" · "+t.shapes[i]);
+ const left=playing?Math.max(0,s.end-now):result?0:CloudRelay.duration;
+ set("time",Math.ceil(left/1000));set("score",s.score);set("combo",s.combo);
+ $("progress").style.width=(left/CloudRelay.duration*100)+"%";
+ $("cue").className=playing?"s"+s.target:"";
+ set("kicker", playing?t.go:result?t.end:t.ready);
+ set("cue",playing?shapes[s.target]+" "+t.shapes[s.target]:result?t.result+": "+s.score:t.idle);
+ set("note",playing?(t[note]||t.hint):result?s.hits+" "+t.hits+" · "+s.bestCombo+" "+t.best+" · "+t.reset+" "+Math.ceil(Math.max(0,s.next-now)/1000)+"s":t.hint);
+ $("start").hidden=playing;$("next").hidden=!result;
+ set("start",result?t.again:t.start);
+ document.querySelectorAll("[data-pick]").forEach(b=>{b.disabled=!playing;});
+}
+function drawBoard(){
+ $("board").replaceChildren(...(board.length?board:[T[lang].empty]).map(value=>{const li=document.createElement("li");li.textContent=value;return li;}));
+}
+function advance(input=null){
+ const old=s, now=performance.now();
+ s=CloudRelay.step(s,now,input,Math.random);
+ if(s.mode==="result"&&old.mode==="play"){
+  board=CloudRelay.updateBoard(board,s);
+  try{localStorage.setItem(storageKey,JSON.stringify(board));}catch{}
+  drawBoard();
+ }
+ if(s.hits>old.hits)note="hit";if(s.misses>old.misses)note="miss";
+ draw(now);
+}
+$("start").onclick=()=>{if(s.mode==="play")return;note="";s=CloudRelay.start(performance.now(),Math.random);draw(performance.now());$("cue").tabIndex=-1;$("cue").focus();};
+$("next").onclick=()=>{note="";s=CloudRelay.fresh();draw(performance.now());$("start").focus();};
+$("language").onclick=()=>{lang=lang==="en"?"vi":"en";draw(performance.now());drawBoard();};
+document.querySelectorAll("[data-pick]").forEach(b=>{b.onclick=()=>advance(Number(b.dataset.pick));});
+document.addEventListener("keydown",e=>{if(!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&s.mode==="play"&&["1","2","3"].includes(e.key)){e.preventDefault();advance(Number(e.key)-1);}});
+drawBoard();draw(performance.now());setInterval(advance,100);
+</script></html>

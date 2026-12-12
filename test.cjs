@@ -1,0 +1,25 @@
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const source=fs.readFileSync(__dirname+"/Cloud-Relay-16.html","utf8").split("<script>")[1].split("</script>")[0];
+const map = new Map();
+const el=(id)=>{if(!map.has(id))map.set(id,{textContent:"",style:{},setAttribute(){},replaceChildren(...list){this.children=list},focus(){}});return map.get(id);};
+const buttons=[0,1,2].map(i=>({dataset:{pick:i}}));
+const handlers={};let now=0, tick, saved=null;
+const ctx=vm.createContext({document:{getElementById:el,documentElement:{},querySelectorAll:()=>buttons,createElement:()=>({}),addEventListener:(name,fn)=>handlers[name]=fn},localStorage:{getItem:()=>saved,setItem:(_k,v)=>saved=v},performance:{now:()=>now},setInterval:(fn)=>tick=fn,Math:Object.assign(Object.create(Math),{random:()=>0})});
+vm.runInContext(source,ctx);
+const key=k=>handlers.keydown({key:k,preventDefault(){}});
+assert.equal(el("cue").textContent,"Match the beacon");
+assert.equal(el("time").textContent,"60");
+assert.ok(buttons.every(b=>b.disabled));
+el("start").onclick();assert.equal(el("cue").textContent,"● Circle");
+key("1");assert.equal(el("score").textContent,"155");assert.equal(el("combo").textContent,"1");
+key("2");assert.equal(el("score").textContent,"155","debounce");
+now=250;buttons[0].onclick();assert.equal(el("score").textContent,"130");assert.equal(el("combo").textContent,"0");
+el("language").onclick();assert.equal(el("cue").textContent,"● Tròn");assert.equal(el("score").textContent,"130");
+now=60000;tick();assert.equal(el("cue").textContent,"Tổng điểm: 130");assert.deepEqual(JSON.parse(saved),[130]);
+key("1");assert.deepEqual(JSON.parse(saved),[130],"one result saved");
+now=72000;tick();assert.equal(el("cue").textContent,"Chọn đúng biểu tượng");assert.equal(el("score").textContent,"0");
+vm.runInContext("(()=>{let n=0;for(let i=0;i<1000;i++){const r=()=>((i*17)%100)/100; const q=CloudRelay.start(n,r); const hit=CloudRelay.step(q,n+200,q.target,r);if(hit.target===q.target||hit.hits!==1)throw Error('target or hit');const end=CloudRelay.step(hit,q.end,null,r);if(CloudRelay.step(end,end.next,null,r).mode!=='idle')throw Error('reset');n=end.next;}})()",ctx);
+console.log("Entry point checks passed: idle, start, keys, click, debounce, penalty, bilingual, timeout, persistence, auto-reset. 1,000 simulated booth sessions passed.");
+
